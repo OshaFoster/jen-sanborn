@@ -52,7 +52,7 @@ export default function BlogList({ posts, onSelectPost }) {
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
             {group.posts.map((post) => {
-              const imageUrl = urlFor(post.previewImage);
+              const imageUrl = urlFor(post.previewImage, 800);
               const youtubeId = getYouTubeId(post.videoUrl);
               const youtubeThumbnail = youtubeId ? `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` : null;
 

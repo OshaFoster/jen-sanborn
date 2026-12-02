@@ -7,8 +7,21 @@ export const client = createClient({
   apiVersion: "2024-01-01",
 });
 
+// Ask Sanity's image CDN for a resized, compressed copy instead of the full
+// original upload. fit=max never upscales small images, and auto=format serves
+// WebP/AVIF to browsers that support them. The originals in Sanity are untouched.
+// If the original is already no wider than needed, serve it as-is: re-encoding
+// an already-small, well-compressed file can make it bigger, not smaller.
+export function sizedImage(url, width = 1600, originalWidth) {
+  if (!url) return null;
+  const knownWidth = originalWidth || Number(url.match(/-(\d+)x\d+\.\w+$/)?.[1]);
+  if (knownWidth && knownWidth <= width) return url;
+  const separator = url.includes("?") ? "&" : "?";
+  return `${url}${separator}w=${width}&fit=max&auto=format&q=80`;
+}
+
 // Helper to generate image URLs from Sanity image references
-export function urlFor(source) {
+export function urlFor(source, width = 1600) {
   if (!source?.asset?._ref) return null;
 
   const ref = source.asset._ref;
@@ -18,7 +31,10 @@ export function urlFor(source) {
   const projectId = process.env.NEXT_PUBLIC_SANITY_PROJECT_ID;
   const dataset = process.env.NEXT_PUBLIC_SANITY_DATASET || "production";
 
-  return `https://cdn.sanity.io/images/${projectId}/${dataset}/${id}-${dimensions}.${format}`;
+  return sizedImage(
+    `https://cdn.sanity.io/images/${projectId}/${dataset}/${id}-${dimensions}.${format}`,
+    width
+  );
 }
 
 // Fetch all paintings (for gallery)

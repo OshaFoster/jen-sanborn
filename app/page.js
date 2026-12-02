@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { getPosts, getPost, getPaintings } from "./lib/sanity";
+import { getPosts, getPost, getPaintings, sizedImage } from "./lib/sanity";
 import BlogList from "./components/BlogList";
 import BlogPost from "./components/BlogPost";
 import ScrollReveal from "./components/ScrollReveal";
@@ -396,7 +396,7 @@ function HomeContent() {
               >
                 {painting.imageUrl && (
                   <img
-                    src={painting.imageUrl}
+                    src={sizedImage(painting.imageUrl, 800)}
                     alt={painting.title}
                     className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
                     draggable={false}
@@ -596,7 +596,7 @@ function HomeContent() {
                 <span className="font-[family-name:var(--font-megrim)] text-2xl text-neutral-700">{modalContent.painting.title}</span>
                 {modalContent.painting.imageUrl && (
                   <img
-                    src={modalContent.painting.imageUrl}
+                    src={sizedImage(modalContent.painting.imageUrl, 1600)}
                     alt={modalContent.painting.title}
                     className="max-h-[50vh] md:max-h-[70vh] max-w-full object-contain rounded border border-neutral-200 select-none"
                     draggable={false}
