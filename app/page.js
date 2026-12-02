@@ -7,6 +7,53 @@ import BlogList from "./components/BlogList";
 import BlogPost from "./components/BlogPost";
 import ScrollReveal from "./components/ScrollReveal";
 
+// Builds the start of the sidebar line as a tapered shape so it narrows to a
+// fine point at the bird's twig, then hands off to a normal stroked path.
+// All values are in the sidebar SVG's 26x100 viewBox units.
+const LINE_HALF_WIDTH = 0.25; // matches strokeWidth 0.5
+const TAPER_END_T = 0.3; // how far along the first curve the taper runs
+
+function taperedLineStart(start) {
+  const S = start;
+  const C = { x: 19, y: 82 };
+  const E = { x: 15, y: 70 };
+  const point = (t) => ({
+    x: (1 - t) ** 2 * S.x + 2 * (1 - t) * t * C.x + t * t * E.x,
+    y: (1 - t) ** 2 * S.y + 2 * (1 - t) * t * C.y + t * t * E.y,
+  });
+  const tangent = (t) => ({
+    x: 2 * (1 - t) * (C.x - S.x) + 2 * t * (E.x - C.x),
+    y: 2 * (1 - t) * (C.y - S.y) + 2 * t * (E.y - C.y),
+  });
+
+  const steps = 24;
+  const left = [];
+  const right = [];
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const t = u * TAPER_END_T;
+    const p = point(t);
+    const d = tangent(t);
+    const len = Math.hypot(d.x, d.y) || 1;
+    const nx = -d.y / len;
+    const ny = d.x / len;
+    // Ease out: fine point at the bird, reaching full width by the end
+    const w = LINE_HALF_WIDTH * (0.4 + 0.6 * Math.sin((u * Math.PI) / 2));
+    left.push(`${p.x + nx * w} ${p.y + ny * w}`);
+    right.unshift(`${p.x - nx * w} ${p.y - ny * w}`);
+  }
+  const taper = `M ${left.join(" L ")} L ${right.join(" L ")} Z`;
+
+  // Remainder of the first curve from TAPER_END_T onward (de Casteljau split)
+  const mid = point(TAPER_END_T);
+  const ctrl = {
+    x: C.x + (E.x - C.x) * TAPER_END_T,
+    y: C.y + (E.y - C.y) * TAPER_END_T,
+  };
+  const rest = `M ${mid.x} ${mid.y} Q ${ctrl.x} ${ctrl.y}, ${E.x} ${E.y}`;
+  return { taper, rest };
+}
+
 function HomeContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalContent, setModalContent] = useState(null);
@@ -17,6 +64,33 @@ function HomeContent() {
   const [postsLoading, setPostsLoading] = useState(false);
   const [paintings, setPaintings] = useState([]);
   const modalContentRef = useRef(null);
+
+  // The sidebar line is drawn in a stretched 26x100 viewBox, but the bird is
+  // pinned in pixels to the bottom-left corner. Measure the sidebar so the line
+  // can start exactly at the tip of the bird's gold twig on any screen size.
+  const asideRef = useRef(null);
+  const [lineStart, setLineStart] = useState({ x: 10.2, y: 90.8 });
+
+  useEffect(() => {
+    const aside = asideRef.current;
+    if (!aside) return;
+    // Twig tip, in px from the sidebar's left / bottom edges (bird is left-8,
+    // bottom-[44px], w-24), nudged slightly right/up so the line clears it.
+    const TIP_X = 125;
+    const TIP_BOTTOM = 56;
+    const update = () => {
+      const { width, height } = aside.getBoundingClientRect();
+      if (!width || !height) return;
+      setLineStart({
+        x: (TIP_X / (width * 1.03)) * 26, // line svg is w-[103%]
+        y: ((height - TIP_BOTTOM) / height) * 100,
+      });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(aside);
+    return () => observer.disconnect();
+  }, []);
 
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -147,6 +221,7 @@ function HomeContent() {
 
       {/* Sidebar - 25% on desktop, full overlay on mobile */}
       <aside
+        ref={asideRef}
         onClick={() => modalOpen && closeModal()}
         className={`
           md:w-1/4 md:h-full md:flex md:flex-col md:pt-16 md:px-8 md:pb-8 md:relative md:translate-x-0 md:z-10 md:overflow-visible
@@ -161,11 +236,12 @@ function HomeContent() {
           viewBox="0 0 26 100"
           preserveAspectRatio="none"
         >
+          {/* Tapered tip where the line meets the bird's twig */}
+          <path d={taperedLineStart(lineStart).taper} fill="#c4e0ff" />
           <path
-            d="M 5 95
-               Q 20 85, 15 70
+            d={`${taperedLineStart(lineStart).rest}
                Q 10 55, 20 45
-               Q 26 40, 26 40"
+               Q 26 40, 26 40`}
             fill="none"
             stroke="#c4e0ff"
             strokeWidth="0.5"
@@ -202,24 +278,16 @@ function HomeContent() {
           })}
         </nav>
 
-        {/* Shop button */}
-        <a
-          href="https://www.etsy.com/shop/sanbornstudio"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-8 px-4 py-2 text-sm tracking-widest uppercase border border-[#8a4734] text-[#8a4734] hover:bg-[#8a4734] hover:text-white transition-all w-fit"
-        >
-          Shop
-        </a>
         {/* Social icons */}
-        <div className="mt-4 flex gap-3">
+        <div className="mt-8 flex gap-4">
           <a
             href="https://www.instagram.com/jensanborn_artist"
+            aria-label="Instagram"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-neutral-400 hover:text-neutral-600 transition-colors"
+            className="text-[#c9a832] hover:text-[#a8891a] transition-colors"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <rect x="2" y="2" width="20" height="20" rx="5" />
               <circle cx="12" cy="12" r="4" />
               <circle cx="18" cy="6" r="1" fill="currentColor" stroke="none" />
@@ -227,38 +295,52 @@ function HomeContent() {
           </a>
           <a
             href="https://jensanborn.substack.com"
+            aria-label="Substack newsletter"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-neutral-400 hover:text-neutral-600 transition-colors"
+            className="text-[#c9a832] hover:text-[#a8891a] transition-colors"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <path d="M4 4h16M4 9h16M4 14v6l8-4.5L20 20v-6H4z" />
             </svg>
           </a>
           <a
             href="mailto:Jen@sanbornstudio.com"
-            className="text-neutral-400 hover:text-neutral-600 transition-colors"
+            aria-label="Email Jen"
+            className="text-[#c9a832] hover:text-[#a8891a] transition-colors"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
               <rect x="2" y="4" width="20" height="16" rx="2" />
               <path d="M22 6l-10 7L2 6" />
             </svg>
           </a>
         </div>
 
-        <p className="mt-4 text-[10px] leading-tight text-neutral-500 max-w-[180px]">
+        <p className="mt-4 text-[10px] leading-tight text-neutral-500 max-w-[180px] [text-shadow:0_0_3px_#fff,0_0_3px_#fff,0_0_6px_#fff]">
           All images and content on this site are &copy;{new Date().getFullYear()} Jen Sanborn. All rights reserved. No reproduction or unauthorized use is permitted without written consent.
         </p>
         </div>
 
-        {/* Bird illustration */}
-        <img
-          src="/assets/bird.png"
-          alt=""
+        {/* Bird illustration perched on a gold twig (the sidebar line starts at the twig tip) */}
+        <div
           className={`absolute bottom-[44px] left-8 w-24 z-40 transition-opacity duration-700 ease-out ${
-            loaded ? 'opacity-80' : 'opacity-0'
+            loaded ? 'opacity-100' : 'opacity-0'
           }`}
-        />
+        >
+          <svg
+            className="absolute inset-0 w-full h-full overflow-visible"
+            viewBox="0 0 541 461"
+            fill="none"
+            stroke="#c9a832"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            {/* simple branch with one small offshoot */}
+            <path d="M 90 390 Q 280 396, 480 416" strokeWidth="9" />
+            <path d="M 420 410 Q 445 396, 465 392" strokeWidth="5" />
+          </svg>
+          <img src="/assets/bird.png" alt="" className="relative w-full opacity-80" />
+        </div>
 
 
         {/* Dimming overlay - on top of everything except line */}
@@ -405,6 +487,7 @@ function HomeContent() {
                 <div className="flex justify-center gap-4">
                   <a
                     href="https://www.instagram.com/jensanborn_artist"
+                    aria-label="Instagram"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#c9a832] hover:text-[#a8891a] transition-colors"
@@ -417,6 +500,7 @@ function HomeContent() {
                   </a>
                   <a
                     href="https://jensanborn.substack.com"
+                    aria-label="Substack newsletter"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[#c9a832] hover:text-[#a8891a] transition-colors"
@@ -427,6 +511,7 @@ function HomeContent() {
                   </a>
                   <a
                     href="mailto:Jen@sanbornstudio.com"
+                    aria-label="Email Jen"
                     className="text-[#c9a832] hover:text-[#a8891a] transition-colors"
                   >
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
