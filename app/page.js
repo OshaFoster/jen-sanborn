@@ -96,6 +96,7 @@ function HomeContent() {
   const router = useRouter();
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: mount fade-in / data loading
     setLoaded(true);
     getPaintings().then((data) => setPaintings(data || []));
   }, []);
@@ -122,6 +123,7 @@ function HomeContent() {
     const postSlug = searchParams.get("post");
     if (postSlug && !selectedPost) {
       // Open writings modal and load the post
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: mount fade-in / data loading
       setModalContent("writings");
       setModalOpen(true);
       getPost(postSlug).then((fullPost) => {
@@ -135,6 +137,7 @@ function HomeContent() {
   // Fetch blog posts when writings modal opens (always refetch for fresh data)
   useEffect(() => {
     if (modalContent === "writings") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: mount fade-in / data loading
       setPostsLoading(true);
       getPosts()
         .then((data) => {
@@ -463,7 +466,7 @@ function HomeContent() {
               />
               <div className="text-neutral-600 space-y-3">
                 <p>
-                  I'm a contemporary oil painter whose work explores the delicate
+                  I&apos;m a contemporary oil painter whose work explores the delicate
                   relationship between nature and the human spirit. Working primarily in oils,
                   I create luminous pieces that capture fleeting moments of beauty in the
                   natural world.
@@ -478,7 +481,7 @@ function HomeContent() {
               <div className="mt-4 pt-4 border-t border-[#e0e0e0]">
                 <h3 className="font-[family-name:var(--font-megrim)] text-2xl mb-1.5">Original Work</h3>
                 <p className="text-neutral-600 text-sm">
-                  Interested in an original piece? Reach out — I'd love to hear from you.
+                  Interested in an original piece? Reach out — I&apos;d love to hear from you.
                 </p>
               </div>
 
@@ -533,7 +536,7 @@ function HomeContent() {
               ) : (
                 <>
                   <h2 className="font-[family-name:var(--font-megrim)] text-4xl mb-8">
-                    Artist's Notes
+                    Artist&apos;s Notes
                   </h2>
                   {postsLoading ? (
                     <div className="text-center py-12">
