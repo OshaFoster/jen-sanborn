@@ -54,6 +54,46 @@ function taperedLineStart(start) {
   return { taper, rest };
 }
 
+// Painting detail image: shows the grid thumbnail (already in the browser cache,
+// so it appears instantly), then swaps in the sharper version once downloaded.
+// Sized from the painting's real dimensions so the swap never changes its size.
+function PaintingDetailImage({ painting }) {
+  const { imageUrl, imageWidth: w, imageHeight: h, title } = painting;
+  const lowSrc = sizedImage(imageUrl, 800, w);
+  const hiSrc = sizedImage(imageUrl, 1600, w);
+  const [loadedSrc, setLoadedSrc] = useState(null);
+
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setLoadedSrc(hiSrc);
+    img.src = hiSrc;
+    return () => {
+      img.onload = null;
+    };
+  }, [hiSrc]);
+
+  const sizeStyle =
+    w && h
+      ? {
+          aspectRatio: `${w} / ${h}`,
+          width: `min(calc(var(--max-h) * ${w / h}), ${Math.min(w, 1600)}px)`,
+        }
+      : undefined;
+
+  return (
+    <img
+      src={loadedSrc === hiSrc ? hiSrc : lowSrc}
+      alt={title}
+      style={sizeStyle}
+      className={`[--max-h:50vh] md:[--max-h:70vh] max-w-full object-contain rounded border border-neutral-200 select-none ${
+        sizeStyle ? "h-auto" : "max-h-[50vh] md:max-h-[70vh]"
+      }`}
+      draggable={false}
+      onContextMenu={(e) => e.preventDefault()}
+    />
+  );
+}
+
 function HomeContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalContent, setModalContent] = useState(null);
@@ -235,7 +275,7 @@ function HomeContent() {
       >
         {/* Line drawing - sidebar portion (spiral) */}
         <svg
-          className="absolute inset-0 w-[103%] h-full pointer-events-none z-30 overflow-visible"
+          className={`absolute inset-0 w-[103%] h-full pointer-events-none ${modalOpen ? "z-10" : "z-30"} overflow-visible`}
           viewBox="0 0 26 100"
           preserveAspectRatio="none"
         >
@@ -251,7 +291,9 @@ function HomeContent() {
             strokeLinecap="round"
           />
         </svg>
-        <div className="relative z-40 flex flex-col">
+        <div
+          className={`relative flex flex-col ${modalOpen ? "z-10" : "z-40"}`}
+        >
         <h1 className="hidden md:block font-[family-name:var(--font-megrim)] text-4xl lg:text-6xl tracking-wide mb-2">
           Jen Sanborn
         </h1>
@@ -326,7 +368,7 @@ function HomeContent() {
 
         {/* Bird illustration perched on a gold twig (the sidebar line starts at the twig tip) */}
         <div
-          className={`absolute bottom-[44px] left-8 w-24 z-40 transition-opacity duration-700 ease-out ${
+          className={`absolute bottom-[44px] left-8 w-24 ${modalOpen ? "z-10" : "z-40"} transition-opacity duration-700 ease-out ${
             loaded ? 'opacity-100' : 'opacity-0'
           }`}
         >
@@ -346,10 +388,10 @@ function HomeContent() {
         </div>
 
 
-        {/* Dimming overlay - on top of everything except line */}
+        {/* Dimming overlay - when a page is open, the sidebar content, bird and line drop to z-10 so everything dims together */}
         <div
           className={`absolute inset-0 bg-black pointer-events-none transition-opacity duration-200 ease-out z-20 ${
-            modalOpen ? "opacity-35" : "opacity-0"
+            modalOpen ? "opacity-40" : "opacity-0"
           }`}
           style={{ transitionDelay: modalOpen ? "250ms" : "0ms" }}
         />
@@ -396,7 +438,7 @@ function HomeContent() {
               >
                 {painting.imageUrl && (
                   <img
-                    src={sizedImage(painting.imageUrl, 800)}
+                    src={sizedImage(painting.imageUrl, 800, painting.imageWidth)}
                     alt={painting.title}
                     className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
                     draggable={false}
@@ -418,7 +460,7 @@ function HomeContent() {
       {/* Modal Overlay */}
       <div
         className={`absolute top-0 right-0 w-full md:w-3/4 h-full bg-[#fafafa] transform transition-all duration-300 ease-in-out z-50 md:z-20 rounded-none md:rounded-l-lg overflow-hidden will-change-transform ${
-          modalOpen ? "translate-x-0 opacity-100 shadow-[-10px_0_60px_rgba(0,0,0,0.2)]" : "translate-x-full opacity-0 shadow-none"
+          modalOpen ? "translate-x-0 opacity-100 shadow-[-12px_0_40px_rgba(0,0,0,0.28)]" : "translate-x-full opacity-0 shadow-none"
         }`}
       >
         {/* Line drawing - modal portion (spiral continues) */}
@@ -595,13 +637,7 @@ function HomeContent() {
               <div className="flex flex-col items-center gap-3 justify-center bg-white/80 rounded-lg shadow-sm p-4 md:p-6 max-w-[calc(100vw-2rem)] md:max-w-[calc(100%-6rem)]">
                 <span className="font-[family-name:var(--font-megrim)] text-2xl text-neutral-700">{modalContent.painting.title}</span>
                 {modalContent.painting.imageUrl && (
-                  <img
-                    src={sizedImage(modalContent.painting.imageUrl, 1600)}
-                    alt={modalContent.painting.title}
-                    className="max-h-[50vh] md:max-h-[70vh] max-w-full object-contain rounded border border-neutral-200 select-none"
-                    draggable={false}
-                    onContextMenu={(e) => e.preventDefault()}
-                  />
+                  <PaintingDetailImage painting={modalContent.painting} />
                 )}
                 <div className="flex items-center gap-2 text-base text-[#8a4734]">
                   {modalContent.painting.medium && <span>{modalContent.painting.medium}</span>}
